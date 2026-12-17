@@ -2,7 +2,7 @@
 # Build PHP 7.4.33-34 (Remi SRPM) RPMs for CentOS 7 (EL7).
 #
 # Usage (inside a CentOS 7 environment, e.g. a centos:7 container):
-#   ./build.sh
+#   ./build-7.4.33-34.sh
 # Output: RPMs are written to ~/rpmbuild/RPMS/x86_64/
 #
 # Notes:
@@ -10,12 +10,16 @@
 #   and EPEL at the Fedora archive.
 # - The Remi SRPM uses Rich Dependencies, which el7 rpm cannot parse,
 #   so it is extracted with rpm2cpio instead of `rpm -i`.
-# - php-7.4.33-33.spec requires libpq-devel (changed from postgresql-devel
-#   in -31). No EL7 repository ships a package of that name; the PGDG
+# - The spec requires libpq-devel (since -33; it was postgresql-devel in
+#   -31). No EL7 repository ships a package of that name; the PGDG
 #   repository ships it as libpq5-devel, so the spec is adjusted below.
-# - The spec's ICU requirement is versioned (>= 78 in -33, >= 74 in -31)
+# - The spec's ICU requirement is versioned (>= 78 since -32, >= 74 in -31)
 #   while EL7 ships ICU 50, so the version constraint is removed with a
 #   version-agnostic pattern that works for every 7.4.33 revision.
+# - New in -34: the CVE-2026-128988 fix uses C99 syntax, so -std=gnu99 is
+#   appended to CFLAGS (EL7's gcc 4.8 defaults to gnu90), and remi-safe is
+#   pointed at its mirror because rpms.remirepo.net answered 302 for the
+#   repodata path at build time (2026-12-17) and EL7's yum cannot follow it.
 set -e
 cd "$(dirname "$0")"
 
@@ -62,12 +66,13 @@ s = open(p).read()
 s = re.sub(r'^mirrorlist=.*$', '', s, flags=re.M)
 s = s.replace('#baseurl=http://rpms.remirepo.net/enterprise/7/safe/$basearch/',
               'baseurl=https://mirror.netone.nl/remi/enterprise/7/safe/$basearch/')
-# rpms.remirepo.net now answers 302 for this path and EL7's yum cannot follow
+# rpms.remirepo.net answered 302 for this path at build time (2026-12-17)
+# and EL7's yum cannot follow
 # it, so the remi-safe repository is pointed straight at the mirror.
 open(p, 'w').write(s)
 PYEOF
 
-# PGDG repository (provides libpq-devel required by the -33 spec)
+# PGDG repository (provides libpq5-devel for the spec's libpq-devel)
 cat > /etc/yum.repos.d/pgdg.repo << 'EOF'
 [pgdg15]
 name=PostgreSQL 15 for RHEL 7
@@ -99,10 +104,10 @@ cd ~/rpmbuild/SPECS
 sed -i 's|^%global with_libgd   1|%global with_libgd   0|' php74.spec
 # EL7 provides oniguruma-devel (EPEL), not oniguruma5php-devel
 sed -i 's|^BuildRequires: oniguruma5php-devel|BuildRequires: oniguruma-devel|' php74.spec
-# -33 requires libpq-devel; on EL7 the PGDG package is named libpq5-devel
+# The spec requires libpq-devel; on EL7 the PGDG package is libpq5-devel
 sed -i 's|^BuildRequires: libpq-devel|BuildRequires: libpq5-devel|' php74.spec
 # Drop the ICU version constraint (EL7 ships ICU 50); version-agnostic so it
-# works for -31 (>= 74), -32 and -33 (>= 78) alike
+# works for -31 (>= 74) and -32 onward (>= 78) alike
 sed -i -E 's|(pkgconfig\(icu-[a-z0-9-]+\))[[:space:]]*>=[[:space:]]*[0-9.]+|\1|' php74.spec
 
 # -34 adds the CVE-2026-128988 fix in ext/standard/exec.c, which uses
