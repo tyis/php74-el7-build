@@ -2,7 +2,7 @@
 
 CentOS 7（EL7）向けに、Remi リポジトリの PHP 7.4.33 SRPM をビルドするスクリプトと、ビルド済み RPM の公開リポジトリです。対象リビジョンは **-32**・**-33**・**-34** の3つで、いずれもビルド済み RPM を Releases からダウンロードできます。
 
-PHP 7.4 は公式サポートが終了（EOL）しており、2026年11月に公開された脆弱性に対する公式修正は 7.4 には提供されません。Remi が公開する 7.4.33 の新しいリビジョンには、それらの修正のバックポートが含まれます。本リポジトリは、そのリビジョンを CentOS 7 上でビルドできるようにし、成果物を公開するものです。
+PHP 7.4 は公式サポートが終了（EOL）しており、2026年11月・12月に公開された脆弱性に対する公式修正は 7.4 には提供されません。Remi が公開する 7.4.33 の新しいリビジョンには、それらの修正のバックポートが含まれます。本リポジトリは、そのリビジョンを CentOS 7 上でビルドできるようにし、成果物を公開するものです。
 
 ## -32 と -33 の違い
 
@@ -31,7 +31,7 @@ PHP 7.4 は公式サポートが終了（EOL）しており、2026年11月に公
 
 チェックサムは各 Releases への添付のほか、リポジトリの `checksums/` ディレクトリにもリビジョン別に置いています。
 
-### 検証結果（共通）
+### 検証結果（-32／-33）
 
 どちらのリビジョンも、クリーンな CentOS 7.9 環境へのインストール検証済みです。
 
@@ -52,10 +52,11 @@ PHP 7.4 は公式サポートが終了（EOL）しており、2026年11月に公
   - **CFLAGS に `-std=gnu99` を追加**: CVE-2026-128988 の修正（`ext/standard/exec.c`）が C99 の `for (int i = ...)` を使っており、EL7 の gcc 4.8（既定 gnu90）ではコンパイルできないため
   - **remi-safe リポジトリを `mirror.netone.nl` に直接向ける**: `rpms.remirepo.net/enterprise/7/safe/` が 302 を返すようになり、EL7 の yum がリダイレクトを辿れないため
 - 検証用スクリプト: `verify-7.4.33-34.sh`
+- 詳細はブログ記事 [PHP 7.4.33-34をCentOS 7でビルドする](https://blog.tyis.co.jp/%E3%82%BB%E3%82%AD%E3%83%A5%E3%83%AA%E3%83%86%E3%82%A3/%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC%E9%81%8B%E7%94%A8/php/php74-33-34-centos7-build-guide/) を参照してください
 
 ## 自分でビルドする
 
-ビルドスクリプトはリビジョン別に用意しています（`build-7.4.33-34.sh` / `build-7.4.33-33.sh` / `build-7.4.33-32.sh`）。違いは libpq に関する調整の有無だけで、-32 用には spec の `libpq-devel` 書き換えと PGDG リポジトリ追加が入っていません。
+ビルドスクリプトはリビジョン別に用意しています（`build-7.4.33-34.sh` / `build-7.4.33-33.sh` / `build-7.4.33-32.sh`）。-32 用には spec の `libpq-devel` 書き換えと PGDG リポジトリ追加が入っておらず、-34 用には CFLAGS への `-std=gnu99` 追加と remi-safe リポジトリのミラー切り替えも入っています。
 
 ### 環境準備
 
@@ -76,16 +77,16 @@ docker cp php74build:/root/rpmbuild/RPMS./RPMS
 
 - CentOS 7 / RHEL 7 環境（コンテナ・VM・実機いずれも可）
 - root 権限
-- ネットワーク接続（vault.centos.org、Fedora アーカイブ、Remi、-33 の場合は PGDG へアクセスします）
+- ネットワーク接続（vault.centos.org、Fedora アーカイブ、Remi、-33／-34 の場合は PGDG へアクセスします）
 - 空きディスク 約10GB、所要時間 約1時間（CPU性能により前後します）
 
 ### 使い方
 
 ```bash
-# -33 の場合（-32 はファイル名を build-7.4.33-32.sh に読み替え）
-curl -LO https://raw.githubusercontent.com/tyis/php74-el7-build/main/build-7.4.33-33.sh
-chmod +x build-7.4.33-33.sh
-./build-7.4.33-33.sh
+# -34 の場合（-32／-33 はファイル名を build-7.4.33-32.sh / build-7.4.33-33.sh に読み替え）
+curl -LO https://raw.githubusercontent.com/tyis/php74-el7-build/main/build-7.4.33-34.sh
+chmod +x build-7.4.33-34.sh
+./build-7.4.33-34.sh
 ```
 
 完了すると、RPM が `~/rpmbuild/RPMS/x86_64/` に出力されます。
@@ -103,11 +104,11 @@ chmod +x build-7.4.33-33.sh
 - `libpq-devel` → `libpq5-devel`（-33 で `postgresql-devel` から変更されましたが、その名前のパッケージは EL7 のリポジトリに存在せず、PGDG リポジトリの `libpq5-devel` が実体です）
 4. **PGDG リポジトリの追加**: 上記 `libpq5-devel` の取得元として PostgreSQL 公式 PGDG（EL7 向け 15）を追加します。
 
-調整箇所の差分は、リビジョン別に `php74-7.4.33-33.spec.diff` / `php74-7.4.33-32.spec.diff` として同梱しています。
+調整箇所の差分は、リビジョン別に `php74-7.4.33-34.spec.diff` / `php74-7.4.33-33.spec.diff` / `php74-7.4.33-32.spec.diff` として同梱しています。
 
 ## 実行時の注意（php-pgsql を使う場合）
 
-- **-33**: PGDG の libpq（15/16系）でビルドされているため、CentOS 7 標準の `postgresql-libs`（9.2）の libpq では pgsql 拡張が `undefined symbol: lo_truncate64` でロードできません。php-pgsql を使う環境では、PGDG の `libpq5` へ切り替えてください（pgsql を使わないモジュールには影響ありません）。
+- **-33／-34**: PGDG の libpq（15/16系）でビルドされているため、CentOS 7 標準の `postgresql-libs`（9.2）の libpq では pgsql 拡張が `undefined symbol: lo_truncate64` でロードできません。php-pgsql を使う環境では、PGDG の `libpq5` へ切り替えてください（pgsql を使わないモジュールには影響ありません）。
 
 ```bash
 yum swap postgresql-libs libpq5
@@ -122,5 +123,5 @@ yum swap postgresql-libs libpq5
 
 ## 関連
 
-- ブログ記事: [-31／-32／-33 の違い](https://blog.tyis.co.jp/%E3%82%BB%E3%82%AD%E3%83%A5%E3%83%AA%E3%83%86%E3%82%A3/%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC%E9%81%8B%E7%94%A8/php/php74-33-31-32-33-differences/) ／ [-33 のビルド手順](https://blog.tyis.co.jp/%E3%82%BB%E3%82%AD%E3%83%A5%E3%83%AA%E3%83%86%E3%82%A3/%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC%E9%81%8B%E7%94%A8/php/php74-33-33-centos7-build-guide/)
+- ブログ記事: [-31／-32／-33 の違い](https://blog.tyis.co.jp/%E3%82%BB%E3%82%AD%E3%83%A5%E3%83%AA%E3%83%86%E3%82%A3/%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC%E9%81%8B%E7%94%A8/php/php74-33-31-32-33-differences/) ／ [-33 のビルド手順](https://blog.tyis.co.jp/%E3%82%BB%E3%82%AD%E3%83%A5%E3%83%AA%E3%83%86%E3%82%A3/%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC%E9%81%8B%E7%94%A8/php/php74-33-33-centos7-build-guide/) ／ [-34 のビルド手順](https://blog.tyis.co.jp/%E3%82%BB%E3%82%AD%E3%83%A5%E3%83%AA%E3%83%86%E3%82%A3/%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC%E9%81%8B%E7%94%A8/php/php74-33-34-centos7-build-guide/)
 - 会社サイト: https://www.tyis.co.jp/
